@@ -16,9 +16,20 @@ if (!BOT_TOKEN) {
  */
 export function verifyTelegramInitData(initData) {
   try {
+    if (!initData || typeof initData !== 'string') {
+      console.error('Invalid initData type:', typeof initData);
+      return null;
+    }
+
     // Parse initData
     const params = new URLSearchParams(initData);
     const hash = params.get('hash');
+    
+    if (!hash) {
+      console.error('No hash found in initData');
+      return null;
+    }
+    
     params.delete('hash');
 
     // Sort parameters and create data check string
@@ -57,10 +68,22 @@ export function verifyTelegramInitData(initData) {
     // Parse user data
     const userStr = params.get('user');
     if (!userStr) {
+      console.error('No user data found in initData');
       return null;
     }
 
-    const user = JSON.parse(userStr);
+    let user;
+    try {
+      user = JSON.parse(userStr);
+    } catch (parseError) {
+      console.error('Error parsing user data:', parseError);
+      return null;
+    }
+    
+    if (!user || !user.id) {
+      console.error('Invalid user data structure');
+      return null;
+    }
 
     return {
       id: user.id,

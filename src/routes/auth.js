@@ -40,14 +40,23 @@ router.post('/telegram', async (req, res) => {
 
     // Check if user is admin
     let role = 'user';
-    const { data: admin } = await supabase
-      .from('admins')
-      .select('id')
-      .eq('telegram_id', telegramUser.id)
-      .single();
+    try {
+      const { data: admin, error: adminError } = await supabase
+        .from('admins')
+        .select('id')
+        .eq('telegram_id', telegramUser.id)
+        .single();
 
-    if (admin) {
-      role = 'admin';
+      // PGRST116 is "not found" error - this is expected for non-admin users
+      if (admin && !adminError) {
+        role = 'admin';
+      } else if (adminError && adminError.code !== 'PGRST116') {
+        // Log unexpected errors but don't fail authentication
+        console.warn('Error checking admin status:', adminError);
+      }
+    } catch (adminCheckError) {
+      // Log but don't fail authentication if admin check fails
+      console.warn('Exception checking admin status:', adminCheckError);
     }
 
     // Create or update user
@@ -109,7 +118,17 @@ router.post('/telegram', async (req, res) => {
     });
   } catch (error) {
     console.error('Auth error:', error);
-    res.status(500).json({ error: 'Authentication failed' });
+    console.error('Error stack:', error.stack);
+    console.error('Error details:', {
+      message: error.message,
+      name: error.name,
+      initDataReceived: !!req.body?.initData,
+      initDataLength: req.body?.initData?.length
+    });
+    res.status(500).json({ 
+      error: 'Authentication failed',
+      details: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
   }
 });
 
